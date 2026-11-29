@@ -4,10 +4,14 @@
 {% block content %}
 <h2>Welcome, {{ session.get('full_name') }}</h2>
 
+{% if follow_up_date %}
+<div class="alert alert-info">Your next follow-up date: <strong>{{ follow_up_date }}</strong></div>
+{% endif %}
+
 <div class="mb-4">
     <a href="{{ url_for('patient.symptoms') }}" class="btn btn-primary">Submit new symptoms</a>
+    <a href="{{ url_for('patient.conditions') }}" class="btn btn-outline-primary ms-2">My conditions</a>
     <a href="{{ url_for('emergency') }}" class="btn btn-danger ms-2">Emergency Quick Access</a>
-        <a href="{{ url_for('patient.conditions') }}" class="btn btn-outline-primary ms-2">My conditions</a>
 </div>
 
 <h4>Your previous submissions</h4>

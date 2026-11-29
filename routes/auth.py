@@ -82,13 +82,12 @@ def login():
             session["role"] = user["role"]
             flash(f"Welcome, {user['full_name']}.", "success")
 
+            # Patients go to their dashboard, doctors go to the doctor dashboard
             if user["role"] == "patient":
                 return redirect(url_for("patient.dashboard"))
-            # Doctor dashboard is built on Day 4
-            flash("Doctor dashboard will be added on Day 4.", "info")
-            return redirect(url_for("index"))
+            return redirect(url_for("doctor.dashboard"))
 
-        # Same message for wrong email or wrong password, so attackers cannot learn which emails exist
+        # Same message for wrong email or wrong password
         flash("Invalid email or password.", "danger")
 
     return render_template("login.html")

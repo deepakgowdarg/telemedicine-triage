@@ -31,9 +31,10 @@ def dashboard():
 
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
+    records = []
+    follow_up_date = None
     try:
         patient_id = get_patient_id(cursor, session["user_id"])
-        records = []
         if patient_id:
             cursor.execute(
                 """
@@ -46,11 +47,24 @@ def dashboard():
                 (patient_id,),
             )
             records = cursor.fetchall()
+
+            # Show the doctor's follow-up date, if one has been set
+            cursor.execute(
+                "SELECT follow_up_date FROM doctor_patient_assignments WHERE patient_id = %s",
+                (patient_id,),
+            )
+            follow_up = cursor.fetchone()
+            if follow_up:
+                follow_up_date = follow_up["follow_up_date"]
     finally:
         cursor.close()
         conn.close()
 
-    return render_template("patient_dashboard.html", records=records)
+    return render_template(
+        "patient_dashboard.html",
+        records=records,
+        follow_up_date=follow_up_date,
+    )
 
 
 @patient_bp.route("/symptoms", methods=["GET", "POST"])
@@ -65,6 +79,9 @@ def symptoms():
     selected = [s for s in request.form.getlist("symptoms") if s in CODES]
     duration = request.form.get("duration", "")
     notes = request.form.get("additional_notes", "").strip()
+    change = request.form.get("change_since_last", "")
+    if change not in ("", "better", "worse", "same"):
+        change = ""
 
     if not selected:
         flash("Please select at least one symptom. If someone may be in danger, call 112 now.", "danger")
@@ -74,22 +91,34 @@ def symptoms():
         flash("Please choose how long you have had these symptoms.", "danger")
         return render_template("symptom_form.html", symptoms=SYMPTOMS, durations=DURATIONS)
 
-    result = assess(selected, duration)
-
     conn = get_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
     try:
         patient_id = get_patient_id(cursor, session["user_id"])
         if patient_id is None:
             flash("Your patient profile was not found. Please register again.", "danger")
             return redirect(url_for("auth.register"))
 
+        # Read the conditions saved on this patient's profile
         cursor.execute(
             """
-            INSERT INTO symptom_records (patient_id, symptoms, duration, additional_notes)
-            VALUES (%s, %s, %s, %s)
+            SELECT sc.name
+            FROM patient_conditions pc
+            JOIN special_conditions sc ON sc.condition_id = pc.condition_id
+            WHERE pc.patient_id = %s
             """,
-            (patient_id, ",".join(selected), duration, notes or None),
+            (patient_id,),
+        )
+        conditions = [row["name"] for row in cursor.fetchall()]
+
+        result = assess(selected, duration, conditions=conditions)
+
+        cursor.execute(
+            """
+            INSERT INTO symptom_records (patient_id, symptoms, duration, additional_notes, change_since_last)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (patient_id, ",".join(selected), duration, notes or None, change or None),
         )
         record_id = cursor.lastrowid
 
@@ -142,6 +171,8 @@ def result(record_id):
         return redirect(url_for("patient.dashboard"))
 
     return render_template("triage_result.html", r=row, labels=LABELS)
+
+
 @patient_bp.route("/conditions", methods=["GET", "POST"])
 def conditions():
     if not is_patient():

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard{% endblock %}
+
+{% block content %}
+<h2 class="mb-3">Doctor dashboard</h2>
+<p class="text-muted">Submissions from your assigned patients, most urgent first.</p>
+
+<div class="card p-4 mb-4">
+    <h4 class="mb-3">Submissions</h4>
+    {% if submissions %}
+    <table class="table">
+        <thead>
+            <tr><th>Urgency</th><th>Patient</th><th>Date</th><th>Symptoms</th><th>Change since last time</th></tr>
+        </thead>
+        <tbody>
+            {% for s in submissions %}
+            <tr>
+                <td>
+                    {% if s.urgency_level == 'emergency' %}
+                        <span class="badge bg-danger">EMERGENCY</span>
+                    {% elif s.urgency_level == 'urgent' %}
+                        <span class="badge bg-warning text-dark">URGENT</span>
+                    {% else %}
+                        <span class="badge bg-success">ROUTINE</span>
+                    {% endif %}
+                </td>
+                <td>{{ s.full_name }}</td>
+                <td>{{ s.created_at }}</td>
+                <td>{{ s.symptoms }}</td>
+                <td>
+                    {% if s.change_since_last == 'worse' %}
+                        <span class="badge bg-danger">Worse</span>
+                    {% elif s.change_since_last == 'better' %}
+                        <span class="badge bg-info text-dark">Better</span>
+                    {% elif s.change_since_last == 'same' %}
+                        <span class="badge bg-secondary">Same</span>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No submissions from your patients yet.</p>
+    {% endif %}
+</div>
+
+<div class="card p-4">
+    <h4 class="mb-3">Set a follow-up date</h4>
+    {% if patients %}
+    <form method="POST" action="{{ url_for('doctor.set_followup') }}">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label">Patient</label>
+                <select name="patient_id" class="form-select" required>
+                    {% for p in patients %}
+                    <option value="{{ p.patient_id }}">{{ p.full_name }}{% if p.follow_up_date %} (current: {{ p.follow_up_date }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Follow-up date</label>
+                <input type="date" name="follow_up_date" class="form-control" required>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary w-100">Save date</button>
+            </div>
+        </div>
+    </form>
+    {% else %}
+    <p>No assigned patients yet.</p>
+    {% endif %}
+</div>
+{% endblock %}
