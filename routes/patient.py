@@ -153,10 +153,12 @@ def result(record_id):
         cursor.execute(
             """
             SELECT s.symptoms, s.duration, s.created_at,
-                   t.urgency_level, t.matched_rules, t.recommendation
+                   t.urgency_level, t.matched_rules, t.recommendation,
+                   da.advice_text, da.updated_at AS advice_updated
             FROM symptom_records s
             JOIN triage_results t ON t.record_id = s.record_id
             JOIN patient_details p ON p.patient_id = s.patient_id
+            LEFT JOIN doctor_advice da ON da.record_id = s.record_id
             WHERE s.record_id = %s AND p.user_id = %s
             """,
             (record_id, session["user_id"]),

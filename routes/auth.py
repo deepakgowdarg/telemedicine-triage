@@ -31,7 +31,6 @@ def register():
                 flash("This email is already registered. Please log in.", "danger")
                 return render_template("register.html")
 
-            # Store a hash of the password, never the password itself
             password_hash = generate_password_hash(password)
 
             cursor.execute(
@@ -39,11 +38,20 @@ def register():
                 (full_name, email, password_hash),
             )
             user_id = cursor.lastrowid
-
             cursor.execute(
                 "INSERT INTO patient_details (user_id, age, phone) VALUES (%s, %s, %s)",
                 (user_id, int(age) if age.isdigit() else None, phone or None),
             )
+            patient_id = cursor.lastrowid
+
+            # Assign the new patient to the first doctor in the system
+            cursor.execute("SELECT doctor_id FROM doctors ORDER BY doctor_id LIMIT 1")
+            doctor_row = cursor.fetchone()
+            if doctor_row:
+                cursor.execute(
+                    "INSERT IGNORE INTO doctor_patient_assignments (doctor_id, patient_id) VALUES (%s, %s)",
+                    (doctor_row[0], patient_id),
+                )
             conn.commit()
         except mysql.connector.Error:
             conn.rollback()
@@ -59,8 +67,8 @@ def register():
     return render_template("register.html")
 
 
-@auth_bp.route("/login", methods=["GET", "POST"])
-def login():
+def _login_view(expected_role, template, dashboard_endpoint):
+    """Shared login logic. Each login page accepts only its own role."""
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
@@ -76,21 +84,34 @@ def login():
         conn.close()
 
         if user and check_password_hash(user["password_hash"], password):
+            if user["role"] != expected_role:
+                if expected_role == "doctor":
+                    flash("This is a patient account. Please use the patient login.", "danger")
+                else:
+                    flash("This is a doctor account. Please use the doctor login.", "danger")
+                return render_template(template)
+
             session.clear()
             session["user_id"] = user["user_id"]
             session["full_name"] = user["full_name"]
             session["role"] = user["role"]
             flash(f"Welcome, {user['full_name']}.", "success")
-
-            # Patients go to their dashboard, doctors go to the doctor dashboard
-            if user["role"] == "patient":
-                return redirect(url_for("patient.dashboard"))
-            return redirect(url_for("doctor.dashboard"))
+            return redirect(url_for(dashboard_endpoint))
 
         # Same message for wrong email or wrong password
         flash("Invalid email or password.", "danger")
 
-    return render_template("login.html")
+    return render_template(template)
+
+
+@auth_bp.route("/login", methods=["GET", "POST"])
+def login():
+    return _login_view("patient", "login.html", "patient.dashboard")
+
+
+@auth_bp.route("/doctor/login", methods=["GET", "POST"])
+def doctor_login():
+    return _login_view("doctor", "doctor_login.html", "doctor.dashboard")
 
 
 @auth_bp.route("/logout")

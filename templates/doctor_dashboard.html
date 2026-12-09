@@ -10,7 +10,7 @@
     {% if submissions %}
     <table class="table">
         <thead>
-            <tr><th>Urgency</th><th>Patient</th><th>Date</th><th>Symptoms</th><th>Change since last time</th></tr>
+            <tr><th>Urgency</th><th>Patient</th><th>Date</th><th>Symptoms</th><th>Change</th><th>Your advice</th></tr>
         </thead>
         <tbody>
             {% for s in submissions %}
@@ -38,12 +38,38 @@
                         -
                     {% endif %}
                 </td>
+                <td>{{ s.advice_text or 'Not written yet' }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
     {% else %}
     <p>No submissions from your patients yet.</p>
+    {% endif %}
+</div>
+
+<div class="card p-4 mb-4">
+    <h4 class="mb-3">Write advice for a submission</h4>
+    {% if submissions %}
+    <form method="POST" action="{{ url_for('doctor.save_advice') }}">
+        <div class="mb-3">
+            <label class="form-label">Submission</label>
+            <select name="record_id" class="form-select" required>
+                {% for s in submissions %}
+                <option value="{{ s.record_id }}">{{ s.full_name }} - {{ s.created_at }} - {{ s.urgency_level|upper }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Advice for the patient</label>
+            <textarea name="advice" class="form-control" rows="4" required
+                      placeholder="Example: Take rest and drink fluids. Come to the clinic for review on Friday."></textarea>
+            <div class="form-text">Advice only. Do not write prescriptions here. Medicines are discussed at the visit.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save advice</button>
+    </form>
+    {% else %}
+    <p>No submissions to write advice for yet.</p>
     {% endif %}
 </div>
 

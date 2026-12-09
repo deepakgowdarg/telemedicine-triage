@@ -12,6 +12,7 @@
     <p class="big-warning">If someone may be in danger, call 112 now.</p>
 
     <a href="tel:112" class="call-button">CALL 112</a>
+    <p class="text-center small">On a computer, please use a phone to call 112.</p>
 
     <h2>Heart and collapse warning signs</h2>
     <ul class="warning-list">
@@ -49,6 +50,43 @@
         <li>Do not give food or drink to an unconscious person.</li>
     </ol>
 
+    <section class="voice-panel">
+        <h2>Listen to the instructions</h2>
+
+        <div class="voice-controls">
+            <label>Language
+                <select id="voiceLang" class="form-select">
+                    <option value="en-IN">English</option>
+                    <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+                </select>
+            </label>
+            <label>Speed
+                <input type="range" id="voiceRate" min="0.5" max="1.5" step="0.1" value="1">
+            </label>
+            <label>Pitch
+                <input type="range" id="voicePitch" min="0.5" max="2" step="0.1" value="1">
+            </label>
+            <label>Volume
+                <input type="range" id="voiceVolume" min="0" max="1" step="0.1" value="1">
+            </label>
+        </div>
+
+        <button type="button" class="voice-button" onclick="readEmergencyInstructions()">Read aloud</button>
+        <button type="button" class="voice-button voice-stop" onclick="stopSpeaking()">Stop</button>
+    </section>
+    <p id="voiceNote" class="small text-muted"></p>
+    <div id="emergencyText" hidden>
+        If someone may be in danger, call 112 now.
+        Stay with the person and keep them calm.
+        Do not wait to fill in any form.
+    </div>
+
+    <div id="emergencyTextKn" hidden>
+        ಯಾರಾದರೂ ಅಪಾಯದಲ್ಲಿದ್ದರೆ ಈಗಲೇ 112 ಗೆ ಕರೆ ಮಾಡಿ.
+        ವ್ಯಕ್ತಿಯ ಜೊತೆ ಇರಿ ಮತ್ತು ಶಾಂತವಾಗಿರಿಸಿ.
+        ಯಾವುದೇ ಫಾರ್ಮ್ ತುಂಬಲು ಕಾಯಬೇಡಿ.
+    </div>
+
     <p class="note">
         This page does not diagnose any condition. It only shows warning signs and tells you to
         contact emergency services. If you are unsure, call 112. Not seeing a warning sign on this
@@ -56,5 +94,7 @@
     </p>
 
     <p><a href="{{ url_for('index') }}">Back to home</a></p>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>
