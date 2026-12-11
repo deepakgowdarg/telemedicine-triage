@@ -48,14 +48,21 @@ def dashboard():
             )
             records = cursor.fetchall()
 
-            # Show the doctor's follow-up date, if one has been set
+            # Show the latest follow-up date from any assigned doctor.
+            # fetchall() reads every row, so no result is left unread.
             cursor.execute(
-                "SELECT follow_up_date FROM doctor_patient_assignments WHERE patient_id = %s",
+                """
+                SELECT follow_up_date
+                FROM doctor_patient_assignments
+                WHERE patient_id = %s AND follow_up_date IS NOT NULL
+                ORDER BY follow_up_date DESC
+                LIMIT 1
+                """,
                 (patient_id,),
             )
-            follow_up = cursor.fetchone()
-            if follow_up:
-                follow_up_date = follow_up["follow_up_date"]
+            rows = cursor.fetchall()
+            if rows:
+                follow_up_date = rows[0]["follow_up_date"]
     finally:
         cursor.close()
         conn.close()

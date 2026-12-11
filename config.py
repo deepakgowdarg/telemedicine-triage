@@ -11,3 +11,4 @@ DB_CONFIG = {
 }
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+ADMIN_KEY = os.getenv("ADMIN_KEY", "")

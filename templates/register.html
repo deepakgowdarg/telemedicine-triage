@@ -20,6 +20,15 @@
     </div>
 
     <form method="POST" action="{{ url_for('auth.register') }}">
+                <div class="mb-3">
+            <label class="form-label">Your clinic or hospital</label>
+            <select name="facility_id" class="form-select">
+                <option value="">Choose later / not sure</option>
+                {% for c in clinics %}
+                <option value="{{ c.facility_id }}">{{ c.name }} ({{ c.district }})</option>
+                {% endfor %}
+            </select>
+        </div>
         <div class="mb-3">
             <label class="form-label">Full name</label>
             <div class="input-group">

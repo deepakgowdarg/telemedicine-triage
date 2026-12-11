@@ -12,13 +12,25 @@
     </a>
 </div>
 
-<div class="card p-4">
-    <h5>Normal consultation</h5>
-    <p>For non-emergency symptoms. You need an account.</p>
+<div class="card p-4 mb-4">
+    <h5>Patients</h5>
     <div class="d-flex gap-2">
         <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Register</a>
         <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary">Login</a>
-                <a href="{{ url_for('auth.doctor_login') }}" class="btn btn-outline-secondary">Doctor login</a>
     </div>
 </div>
+
+<div class="card p-4 mb-4">
+    <h5>Doctors</h5>
+    <a href="{{ url_for('auth.doctor_login') }}" class="btn btn-outline-secondary">Doctor login</a>
+</div>
+
+<div class="card p-4">
+    <h5>Clinics and hospitals</h5>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('facility.register') }}" class="btn btn-primary">Register</a>
+        <a href="{{ url_for('facility.login') }}" class="btn btn-outline-primary">Login</a>
+    </div>
+</div>
+<a href="/admin" class="btn btn-sm btn-outline-dark mt-2">Administrator</a>
 {% endblock %}

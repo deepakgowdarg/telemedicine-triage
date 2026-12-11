@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Administrator{% endblock %}
+
+{% block content %}
+<h2 class="mb-3">Administrator</h2>
+
+{% if not authorised %}
+<div class="card p-4 mx-auto" style="max-width: 420px;">
+    <form method="POST" action="{{ url_for('admin.admin_home') }}">
+        <label class="form-label">Admin key</label>
+        <input type="password" name="admin_key" class="form-control mb-3" required>
+        <button type="submit" class="btn btn-primary w-100">Enter</button>
+    </form>
+</div>
+{% else %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Clinic and hospital registrations</h4>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.admin_logout') }}">Leave admin</a>
+</div>
+
+{% if facilities %}
+<div class="card p-3 mb-4">
+<table class="table">
+    <thead>
+        <tr><th>Name</th><th>Type</th><th>Licence</th><th>District</th><th>Phone</th><th>Status</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+        {% for f in facilities %}
+        <tr>
+            <td>{{ f.name }}</td>
+            <td>{{ f.facility_type }}</td>
+            <td>{{ f.license_number }}</td>
+            <td>{{ f.district }}</td>
+            <td>{{ f.phone or '-' }}</td>
+            <td>{{ f.status }}</td>
+            <td>
+                {% if f.status != 'approved' %}
+                <form method="POST" action="{{ url_for('admin.set_status', facility_id=f.facility_id, action='approve') }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                </form>
+                {% endif %}
+                {% if f.status != 'rejected' %}
+                <form method="POST" action="{{ url_for('admin.set_status', facility_id=f.facility_id, action='reject') }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p>No registrations yet.</p>
+{% endif %}
+
+<h4 class="mt-4">Doctors waiting for verification</h4>
+{% if pending_doctors %}
+<div class="card p-3 mb-4">
+<table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Clinic</th><th>Council no.</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for d in pending_doctors %}
+        <tr>
+            <td>{{ d.full_name }}</td>
+            <td>{{ d.email }}</td>
+            <td>{{ d.clinic }}</td>
+            <td>{{ d.council_reg_number }}</td>
+            <td>
+                <form method="POST" action="{{ url_for('admin.set_doctor_status', doctor_id=d.doctor_id, action='approve') }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.set_doctor_status', doctor_id=d.doctor_id, action='reject') }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p>No doctors waiting.</p>
+{% endif %}
+{% endif %}
+{% endblock %}
