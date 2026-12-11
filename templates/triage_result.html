@@ -26,6 +26,15 @@
         {% endfor %}
     </ul>
     <p><strong>Duration:</strong> {{ r.duration }}</p>
+    {% if r.advice_text %}
+<div class="alert alert-info mt-3">
+    <strong>Advice from your doctor:</strong>
+    <p class="mb-1">{{ r.advice_text }}</p>
+    <small class="text-muted">Written on {{ r.advice_updated }}. Medicines are discussed at your visit.</small>
+</div>
+{% else %}
+<p class="text-muted mt-3">Your doctor has not written advice for this submission yet.</p>
+{% endif %}
 
     <p class="small text-muted">
         This is a preliminary, rule-based result. It is not a diagnosis.
