@@ -55,3 +55,25 @@ CREATE TABLE IF NOT EXISTS appointments (
     FOREIGN KEY (patient_id) REFERENCES patient_details(patient_id) ON DELETE CASCADE,
     FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS consultations (
+    consultation_id INT AUTO_INCREMENT PRIMARY KEY,
+    record_id INT NOT NULL UNIQUE,
+    doctor_id INT NOT NULL,
+    room_name VARCHAR(100) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (record_id) REFERENCES symptom_records(record_id) ON DELETE CASCADE,
+    FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS prescription_notes (
+    prescription_id INT AUTO_INCREMENT PRIMARY KEY,
+    consultation_id INT NOT NULL,
+    medicine_name VARCHAR(150) NOT NULL,
+    dose VARCHAR(50),
+    frequency VARCHAR(50),
+    duration VARCHAR(50),
+    instructions TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (consultation_id) REFERENCES consultations(consultation_id) ON DELETE CASCADE
+);

@@ -10,7 +10,7 @@
     {% if submissions %}
     <table class="table">
         <thead>
-            <tr><th>Urgency</th><th>Patient</th><th>Date</th><th>Symptoms</th><th>Change</th><th>Your advice</th></tr>
+            <tr><th>Urgency</th><th>Patient</th><th>Date</th><th>Symptoms</th><th>Change</th><th>Your advice</th><th>Video call</th></tr>
         </thead>
         <tbody>
             {% for s in submissions %}
@@ -39,6 +39,11 @@
                     {% endif %}
                 </td>
                 <td>{{ s.advice_text or 'Not written yet' }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('doctor.start_consult', record_id=s.record_id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-primary">Start video call</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </tbody>

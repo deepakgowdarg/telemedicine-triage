@@ -1,6 +1,7 @@
 import mysql.connector
 from flask import Blueprint, render_template, session, redirect, url_for, flash, request
 from database.db import get_connection
+from triage.rules import LABELS
 
 doctor_bp = Blueprint("doctor", __name__)
 
@@ -158,3 +159,178 @@ def save_advice():
         conn.close()
 
     return redirect(url_for("doctor.dashboard"))
+
+
+def _get_doctor_consultation(cursor, record_id, doctor_id):
+    """Fetch consultation details only if it belongs to this doctor and an assigned patient."""
+    cursor.execute(
+        """
+        SELECT c.consultation_id, c.record_id, c.doctor_id, c.room_name, c.created_at,
+               u.full_name AS patient_name, s.symptoms, s.duration, s.created_at AS submitted_at,
+               t.urgency_level
+        FROM consultations c
+        JOIN symptom_records s ON s.record_id = c.record_id
+        JOIN triage_results t ON t.record_id = s.record_id
+        JOIN patient_details p ON p.patient_id = s.patient_id
+        JOIN users u ON u.user_id = p.user_id
+        JOIN doctor_patient_assignments a ON a.patient_id = p.patient_id AND a.doctor_id = c.doctor_id
+        WHERE c.record_id = %s AND c.doctor_id = %s
+        """,
+        (record_id, doctor_id),
+    )
+    return cursor.fetchone()
+
+
+@doctor_bp.route("/doctor/consult/<int:record_id>", methods=["POST"])
+def start_consult(record_id):
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        # Check the submission belongs to one of this doctor's assigned patients
+        cursor.execute(
+            """
+            SELECT s.record_id
+            FROM symptom_records s
+            JOIN doctor_patient_assignments a ON a.patient_id = s.patient_id
+            WHERE s.record_id = %s AND a.doctor_id = %s
+            """,
+            (record_id, doctor_id),
+        )
+        if not cursor.fetchone():
+            flash("That submission does not belong to your patients.", "danger")
+            return redirect(url_for("doctor.dashboard"))
+
+        # Check if a consultation already exists; if owned by another doctor, block access
+        cursor.execute(
+            "SELECT consultation_id, doctor_id FROM consultations WHERE record_id = %s",
+            (record_id,),
+        )
+        existing = cursor.fetchone()
+        if existing and existing["doctor_id"] != doctor_id:
+            flash("You do not have permission to access this consultation.", "danger")
+            return redirect(url_for("doctor.dashboard"))
+
+        if not existing:
+            room_name = f"telemed-consult-{record_id}"
+            cursor.execute(
+                """
+                INSERT INTO consultations (record_id, doctor_id, room_name)
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE room_name = room_name
+                """,
+                (record_id, doctor_id, room_name),
+            )
+            conn.commit()
+    except mysql.connector.Error:
+        conn.rollback()
+        flash("Could not start the video consultation. Please try again.", "danger")
+        return redirect(url_for("doctor.dashboard"))
+    finally:
+        cursor.close()
+        conn.close()
+
+    return redirect(url_for("doctor.view_consult", record_id=record_id))
+
+
+@doctor_bp.route("/doctor/consult/<int:record_id>", methods=["GET"])
+def view_consult(record_id):
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        consultation = _get_doctor_consultation(cursor, record_id, doctor_id)
+        if not consultation:
+            flash("Consultation not found or you do not have permission to view it.", "danger")
+            return redirect(url_for("doctor.dashboard"))
+
+        cursor.execute(
+            """
+            SELECT prescription_id, medicine_name, dose, frequency, duration, instructions, created_at
+            FROM prescription_notes
+            WHERE consultation_id = %s
+            ORDER BY created_at ASC, prescription_id ASC
+            """,
+            (consultation["consultation_id"],),
+        )
+        prescriptions = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    jitsi_url = f"https://meet.jit.si/{consultation['room_name']}"
+    return render_template(
+        "doctor_consult.html",
+        consultation=consultation,
+        jitsi_url=jitsi_url,
+        prescriptions=prescriptions,
+        labels=LABELS,
+    )
+
+
+@doctor_bp.route("/doctor/consult/<int:record_id>/prescription", methods=["POST"])
+def add_prescription(record_id):
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    medicine_name = request.form.get("medicine_name", "").strip()
+    dose = request.form.get("dose", "").strip()
+    frequency = request.form.get("frequency", "").strip()
+    duration = request.form.get("duration", "").strip()
+    instructions = request.form.get("instructions", "").strip()
+
+    if not medicine_name:
+        flash("Please enter a medicine name.", "danger")
+        return redirect(url_for("doctor.view_consult", record_id=record_id))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        consultation = _get_doctor_consultation(cursor, record_id, doctor_id)
+        if not consultation:
+            flash("Consultation not found or you do not have permission to edit it.", "danger")
+            return redirect(url_for("doctor.dashboard"))
+
+        cursor.execute(
+            """
+            INSERT INTO prescription_notes (consultation_id, medicine_name, dose, frequency, duration, instructions)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (
+                consultation["consultation_id"],
+                medicine_name[:150],
+                dose[:50] or None,
+                frequency[:50] or None,
+                duration[:50] or None,
+                instructions or None,
+            ),
+        )
+        conn.commit()
+        flash("Medicine note saved (prototype only).", "success")
+    except mysql.connector.Error:
+        conn.rollback()
+        flash("Could not save the medicine note. Please try again.", "danger")
+    finally:
+        cursor.close()
+        conn.close()
+
+    return redirect(url_for("doctor.view_consult", record_id=record_id))

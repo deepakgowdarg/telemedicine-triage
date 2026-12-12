@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Doctor Video Consultation{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-1">Video Consultation (Prototype)</h2>
+        <p class="text-muted mb-0">
+            Patient: <strong>{{ consultation.patient_name }}</strong> |
+            Submission #{{ consultation.record_id }} ({{ consultation.urgency_level|upper }})
+        </p>
+    </div>
+    <a href="{{ url_for('doctor.dashboard') }}" class="btn btn-outline-secondary">Back to dashboard</a>
+</div>
+
+<div class="alert alert-warning">
+    <strong>Student prototype notice:</strong> This video link uses Jitsi Meet for demonstration only and is not a certified clinical consultation tool.
+</div>
+
+<div class="card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="mb-1">Video Call Room</h4>
+            <p class="small text-muted mb-0">Room: <code>{{ consultation.room_name }}</code></p>
+        </div>
+        <a href="{{ jitsi_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary">
+            Open video call in a new tab
+        </a>
+    </div>
+
+    <p class="mb-2">
+        <strong>Reported symptoms:</strong>
+        {% for code in consultation.symptoms.split(',') %}
+            {{ labels.get(code, code) }}{% if not loop.last %}, {% endif %}
+        {% endfor %}
+        ({{ consultation.duration }})
+    </p>
+
+    <iframe
+        src="{{ jitsi_url }}"
+        allow="camera; microphone; fullscreen; display-capture"
+        style="width: 100%; height: 500px; border: 0; border-radius: 12px;"
+        title="Jitsi Meet Video Consultation">
+    </iframe>
+</div>
+
+<div class="card p-4 mb-4">
+    <h4 class="mb-3">Demo Prescription Notes</h4>
+
+    <div class="alert alert-danger">
+        Prototype only. This is not a valid prescription. Medicines must be prescribed by a registered doctor at a clinic.
+    </div>
+
+    <form method="POST" action="{{ url_for('doctor.add_prescription', record_id=consultation.record_id) }}">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Medicine name</label>
+                <input type="text" name="medicine_name" class="form-control" maxlength="150" required
+                       placeholder="Example: Paracetamol 500 mg">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Dose</label>
+                <input type="text" name="dose" class="form-control" maxlength="50"
+                       placeholder="Example: 1 tablet">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Frequency</label>
+                <input type="text" name="frequency" class="form-control" maxlength="50"
+                       placeholder="Example: Twice a day">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Duration</label>
+                <input type="text" name="duration" class="form-control" maxlength="50"
+                       placeholder="Example: 3 days">
+            </div>
+            <div class="col-12">
+                <label class="form-label">Instructions</label>
+                <textarea name="instructions" class="form-control" rows="2"
+                          placeholder="Example: Take after food"></textarea>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Save medicine</button>
+    </form>
+
+    <hr class="my-4">
+
+    <h5 class="mb-3">Saved medicine notes</h5>
+    {% if prescriptions %}
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Medicine</th>
+                    <th>Dose</th>
+                    <th>Frequency</th>
+                    <th>Duration</th>
+                    <th>Instructions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in prescriptions %}
+                <tr>
+                    <td>{{ p.medicine_name }}</td>
+                    <td>{{ p.dose or '-' }}</td>
+                    <td>{{ p.frequency or '-' }}</td>
+                    <td>{{ p.duration or '-' }}</td>
+                    <td>{{ p.instructions or '-' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">No medicine notes saved yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

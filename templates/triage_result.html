@@ -41,6 +41,11 @@
         A qualified healthcare professional makes the final decision.
     </p>
 
-    <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline-primary">Back to dashboard</a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if r.consultation_id %}
+        <a href="{{ url_for('patient.consult', record_id=r.record_id) }}" class="btn btn-primary">Join video call</a>
+        {% endif %}
+        <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline-primary">Back to dashboard</a>
+    </div>
 </div>
 {% endblock %}

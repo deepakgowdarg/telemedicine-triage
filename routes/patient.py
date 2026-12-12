@@ -159,13 +159,15 @@ def result(record_id):
         # The JOIN checks that this record belongs to the logged-in user
         cursor.execute(
             """
-            SELECT s.symptoms, s.duration, s.created_at,
+            SELECT s.record_id, s.symptoms, s.duration, s.created_at,
                    t.urgency_level, t.matched_rules, t.recommendation,
-                   da.advice_text, da.updated_at AS advice_updated
+                   da.advice_text, da.updated_at AS advice_updated,
+                   c.consultation_id
             FROM symptom_records s
             JOIN triage_results t ON t.record_id = s.record_id
             JOIN patient_details p ON p.patient_id = s.patient_id
             LEFT JOIN doctor_advice da ON da.record_id = s.record_id
+            LEFT JOIN consultations c ON c.record_id = s.record_id
             WHERE s.record_id = %s AND p.user_id = %s
             """,
             (record_id, session["user_id"]),
@@ -180,6 +182,58 @@ def result(record_id):
         return redirect(url_for("patient.dashboard"))
 
     return render_template("triage_result.html", r=row, labels=LABELS)
+
+
+@patient_bp.route("/consult/<int:record_id>", methods=["GET"])
+def consult(record_id):
+    if not is_patient():
+        return redirect(url_for("auth.login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT c.consultation_id, c.record_id, c.room_name, c.created_at,
+                   s.symptoms, s.duration, s.created_at AS submitted_at,
+                   t.urgency_level, u_doc.full_name AS doctor_name
+            FROM consultations c
+            JOIN symptom_records s ON s.record_id = c.record_id
+            JOIN triage_results t ON t.record_id = s.record_id
+            JOIN patient_details p ON p.patient_id = s.patient_id
+            LEFT JOIN doctors d ON d.doctor_id = c.doctor_id
+            LEFT JOIN users u_doc ON u_doc.user_id = d.user_id
+            WHERE c.record_id = %s AND p.user_id = %s
+            """,
+            (record_id, session["user_id"]),
+        )
+        consultation = cursor.fetchone()
+        if not consultation:
+            flash("Video consultation not found or you do not have access to it.", "danger")
+            return redirect(url_for("patient.dashboard"))
+
+        cursor.execute(
+            """
+            SELECT prescription_id, medicine_name, dose, frequency, duration, instructions, created_at
+            FROM prescription_notes
+            WHERE consultation_id = %s
+            ORDER BY created_at ASC, prescription_id ASC
+            """,
+            (consultation["consultation_id"],),
+        )
+        prescriptions = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    jitsi_url = f"https://meet.jit.si/{consultation['room_name']}"
+    return render_template(
+        "patient_consult.html",
+        consultation=consultation,
+        jitsi_url=jitsi_url,
+        prescriptions=prescriptions,
+        labels=LABELS,
+    )
 
 
 @patient_bp.route("/conditions", methods=["GET", "POST"])
