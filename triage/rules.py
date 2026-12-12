@@ -76,6 +76,12 @@ ROUTINE_TEXT = (
     "Seek care sooner if symptoms get worse or new warning signs appear."
 )
 
+PRELIMINARY_ADVICE = {
+    "emergency": "Call 112 now.",
+    "urgent": "Please contact a doctor today.",
+    "routine": "Rest, drink fluids, and monitor your symptoms. See a doctor if they get worse.",
+}
+
 
 def _result(urgency, rules, recommendation):
     return {

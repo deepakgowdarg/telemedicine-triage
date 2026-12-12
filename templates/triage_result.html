@@ -26,6 +26,16 @@
         {% endfor %}
     </ul>
     <p><strong>Duration:</strong> {{ r.duration }}</p>
+    {% if r.additional_notes %}
+    <p><strong>Notes:</strong> {{ r.additional_notes }}</p>
+    {% endif %}
+
+    <div class="alert alert-light border mt-3">
+        <h5 class="mb-2">Preliminary guidance (not a diagnosis)</h5>
+        <p class="mb-1">{{ preliminary_advice }}</p>
+        <small class="text-muted">Your doctor will review this and decide the next step.</small>
+    </div>
+
     {% if r.advice_text %}
 <div class="alert alert-info mt-3">
     <strong>Advice from your doctor:</strong>

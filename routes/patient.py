@@ -1,7 +1,7 @@
 import mysql.connector
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from database.db import get_connection
-from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, assess
+from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, PRELIMINARY_ADVICE, assess
 from triage.nlp import find_symptoms
 
 patient_bp = Blueprint("patient", __name__)
@@ -206,7 +206,7 @@ def result(record_id):
         # The JOIN checks that this record belongs to the logged-in user
         cursor.execute(
             """
-            SELECT s.record_id, s.symptoms, s.duration, s.created_at,
+            SELECT s.record_id, s.symptoms, s.duration, s.additional_notes, s.created_at,
                    t.urgency_level, t.matched_rules, t.recommendation,
                    da.advice_text, da.updated_at AS advice_updated,
                    c.consultation_id
@@ -228,7 +228,13 @@ def result(record_id):
         flash("That record was not found.", "danger")
         return redirect(url_for("patient.dashboard"))
 
-    return render_template("triage_result.html", r=row, labels=LABELS)
+    preliminary_advice = PRELIMINARY_ADVICE.get(row["urgency_level"], "")
+    return render_template(
+        "triage_result.html",
+        r=row,
+        labels=LABELS,
+        preliminary_advice=preliminary_advice,
+    )
 
 
 @patient_bp.route("/consult/<int:record_id>", methods=["GET"])

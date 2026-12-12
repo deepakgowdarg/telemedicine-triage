@@ -9,7 +9,7 @@
 
 <div class="card p-4">
     <h2 class="mb-3">Describe your symptoms</h2>
-    <form method="POST" action="{{ url_for('patient.symptoms') }}">
+    <form id="symptomForm" method="POST" action="{{ url_for('patient.symptoms') }}">
         <input type="hidden" name="notes_reviewed" value="{{ notes_reviewed or '' }}">
 
         {% if suggestions %}
@@ -56,12 +56,118 @@
             </select>
         </div>
 
+        <div id="followUpBox" class="alert alert-light border mb-3" hidden>
+            <p class="fw-bold mb-2">Follow-up questions (optional)</p>
+            <div id="followUpFields"></div>
+        </div>
+
         <div class="mb-3">
             <label class="form-label">Additional notes (optional)</label>
-            <textarea name="additional_notes" class="form-control" rows="3">{{ additional_notes or '' }}</textarea>
+            <textarea id="additionalNotes" name="additional_notes" class="form-control" rows="3">{{ additional_notes or '' }}</textarea>
         </div>
 
         <button type="submit" class="btn btn-primary w-100">Submit</button>
     </form>
 </div>
+
+<script>
+(function () {
+    const FOLLOW_UP_QUESTIONS = {
+        cough: [{ question: "Is there any blood?", type: "yesno" }],
+        high_fever: [{ question: "Is it above 102\u00b0F?", type: "yesno" }],
+        moderate_pain: [{ question: "Where is the pain?", type: "text" }]
+    };
+
+    const form = document.getElementById("symptomForm");
+    const box = document.getElementById("followUpBox");
+    const fields = document.getElementById("followUpFields");
+    const notesEl = document.getElementById("additionalNotes");
+    const savedAnswers = {};
+
+    function getCheckedCodes() {
+        const checked = new Set();
+        form.querySelectorAll('input[name="symptoms"]:checked').forEach(function (cb) {
+            checked.add(cb.value);
+        });
+        return checked;
+    }
+
+    function renderFollowUps() {
+        // Save current answers before re-rendering
+        fields.querySelectorAll("[data-question]").forEach(function (input) {
+            savedAnswers[input.dataset.question] = input.value;
+        });
+
+        fields.textContent = "";
+        const checked = getCheckedCodes();
+        let count = 0;
+
+        Object.keys(FOLLOW_UP_QUESTIONS).forEach(function (code) {
+            if (!checked.has(code)) return;
+
+            FOLLOW_UP_QUESTIONS[code].forEach(function (item) {
+                count += 1;
+                const wrap = document.createElement("div");
+                wrap.className = "mb-2";
+
+                const label = document.createElement("label");
+                label.className = "form-label";
+                label.textContent = item.question;
+                wrap.appendChild(label);
+
+                let input;
+                if (item.type === "yesno") {
+                    input = document.createElement("select");
+                    input.className = "form-select";
+                    ["", "Yes", "No"].forEach(function (optVal) {
+                        const opt = document.createElement("option");
+                        opt.value = optVal;
+                        opt.textContent = optVal || "Choose one (optional)";
+                        input.appendChild(opt);
+                    });
+                } else {
+                    input = document.createElement("input");
+                    input.type = "text";
+                    input.className = "form-control";
+                    input.placeholder = "Short answer";
+                }
+
+                input.dataset.question = item.question;
+                if (savedAnswers[item.question]) {
+                    input.value = savedAnswers[item.question];
+                }
+                wrap.appendChild(input);
+                fields.appendChild(wrap);
+            });
+        });
+
+        box.hidden = count === 0;
+    }
+
+    form.addEventListener("change", function (event) {
+        if (event.target && event.target.name === "symptoms") {
+            renderFollowUps();
+        }
+    });
+
+    form.addEventListener("submit", function () {
+        const linesToAppend = [];
+        fields.querySelectorAll("[data-question]").forEach(function (input) {
+            const answer = input.value.trim();
+            if (!answer) return;
+            const line = "Follow-up: " + input.dataset.question + " = " + answer;
+            if (!notesEl.value.includes(line)) {
+                linesToAppend.push(line);
+            }
+        });
+
+        if (linesToAppend.length > 0) {
+            const current = notesEl.value.trim();
+            notesEl.value = current ? current + "\n" + linesToAppend.join("\n") : linesToAppend.join("\n");
+        }
+    });
+
+    renderFollowUps();
+})();
+</script>
 {% endblock %}
