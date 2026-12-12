@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}First-Aid Steps for Emergencies{% endblock %}
+
+{% block content %}
+<div class="emergency-page">
+    <h1>First-Aid Steps for Emergencies</h1>
+    <p class="big-warning">If someone may be in danger, call 112 now.</p>
+    <a href="tel:112" class="call-button">CALL 112</a>
+
+    <p class="mb-4">Choose an emergency situation below for step-by-step first-aid instructions:</p>
+
+    <div class="d-grid gap-3 mb-4">
+        {% for topic in topics %}
+        <a href="{{ url_for('first_aid.first_aid_detail', slug=topic.slug) }}" class="card p-3 text-decoration-none">
+            <h5 class="mb-1">{{ topic.title }}</h5>
+            <p class="text-muted mb-0">{{ topic.warning }}</p>
+        </a>
+        {% endfor %}
+    </div>
+
+    <p class="note">
+        This page provides general emergency first-aid steps only and does not replace professional medical care or emergency services.
+    </p>
+
+    <div class="d-flex gap-2 mt-3">
+        <a href="{{ url_for('emergency') }}" class="btn btn-outline-danger">Back to Emergency Quick Access</a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">Home</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.title }} - First Aid{% endblock %}
+
+{% block content %}
+<div class="emergency-page">
+    <a href="tel:112" class="call-button">CALL 112</a>
+
+    <h1>{{ topic.title }}</h1>
+    <p class="big-warning">{{ topic.warning }}</p>
+
+    <div class="mb-3">
+        <button type="button" class="btn btn-outline-primary"
+                onclick="speakText(document.getElementById('firstAidReadText').textContent.replace(/\s+/g, ' ').trim(), 1, 1, 1, 'en-IN')">
+            Read aloud
+        </button>
+        <button type="button" class="btn btn-outline-secondary ms-2" onclick="stopSpeaking()">
+            Stop
+        </button>
+    </div>
+    <p id="voiceNote" class="small text-muted"></p>
+
+    <h2>Steps to follow</h2>
+    <ol class="mb-4">
+        {% for step in topic.steps %}
+        <li>{{ step }}</li>
+        {% endfor %}
+    </ol>
+
+    <div id="firstAidReadText" hidden>
+        {{ topic.title }}.
+        {{ topic.warning }}
+        {% for step in topic.steps %}
+        Step {{ loop.index }}. {{ step }}
+        {% endfor %}
+    </div>
+
+    <h2>Video guide</h2>
+    {% if topic.video_url %}
+    <div class="ratio ratio-16x9 mb-3">
+        <iframe src="{{ topic.video_url }}" title="{{ topic.title }} video" allowfullscreen></iframe>
+    </div>
+    {% else %}
+    <p class="note">Video coming soon. Follow the written steps.</p>
+    {% endif %}
+
+    <p class="note mt-4">{{ topic.source }}</p>
+
+    <div class="d-flex gap-2 mt-3">
+        <a href="{{ url_for('first_aid.first_aid_list') }}" class="btn btn-outline-primary">All first-aid topics</a>
+        <a href="{{ url_for('emergency') }}" class="btn btn-outline-danger">Emergency Quick Access</a>
+    </div>
+</div>
+{% endblock %}

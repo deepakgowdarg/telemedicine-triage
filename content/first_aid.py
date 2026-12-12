@@ -1,0 +1,77 @@
+FIRST_AID_TOPICS = [
+    {
+        "slug": "cpr-cardiac-arrest",
+        "title": "CPR for cardiac arrest",
+        "warning": "If the person is unresponsive and not breathing normally, call 112 and start CPR immediately.",
+        "steps": [
+            "Check if the person responds when you tap their shoulders and shout loudly.",
+            "Call 112 immediately and put your phone on speaker if you are alone.",
+            "Place the heel of one hand in the centre of the chest and put your other hand on top.",
+            "Push hard and fast in the centre of the chest at around 100 to 120 compressions per minute.",
+            "Use an AED as soon as one is available and follow its voice instructions.",
+            "Keep giving CPR without stopping until emergency medical help takes over or the person shows clear signs of life.",
+        ],
+        "video_url": "",
+        "source": "Based on Resuscitation Council UK and Red Cross guidance",
+    },
+    {
+        "slug": "choking",
+        "title": "Choking (adult)",
+        "warning": "If an adult cannot breathe, speak, or cough, act immediately and call 112.",
+        "steps": [
+            "Encourage the person to keep coughing if they are still able to cough.",
+            "Call 112 if the airway remains blocked or the person cannot breathe or speak.",
+            "Stand behind and slightly to the side, lean the person forward, and give up to 5 sharp back blows between the shoulder blades.",
+            "If back blows do not clear the airway, give up to 5 abdominal thrusts by pulling inward and upward above the belly button.",
+            "Alternate 5 back blows and 5 abdominal thrusts until the object comes out or help arrives.",
+            "If the person collapses and becomes unresponsive, start CPR immediately and ensure 112 has been called.",
+        ],
+        "video_url": "",
+        "source": "Based on St John Ambulance and Red Cross guidance",
+    },
+    {
+        "slug": "unconsciousness-recovery-position",
+        "title": "Unconsciousness (recovery position)",
+        "warning": "Only use the recovery position if the person is unresponsive but breathing normally; otherwise call 112 and start CPR.",
+        "steps": [
+            "Call 112 immediately and check that the person is breathing normally.",
+            "Kneel beside the person and place the arm nearest to you straight out at a right angle.",
+            "Bring their far arm across their chest and hold the back of their hand against their near cheek.",
+            "Pull their far knee up so the foot is flat on the floor and gently roll them onto their side toward you.",
+            "Tilt their head back slightly to keep the airway open and clear.",
+            "Stay with the person and keep checking their breathing until emergency help arrives.",
+        ],
+        "video_url": "",
+        "source": "Based on St John Ambulance and Red Cross guidance",
+    },
+    {
+        "slug": "severe-breathing-difficulty",
+        "title": "Severe breathing difficulty",
+        "warning": "Call 112 at once if the person cannot speak full sentences, gasps for air, or has blue or grey lips.",
+        "steps": [
+            "Call 112 immediately for severe shortness of breath or bluish lips or face.",
+            "Help the person sit upright in a comfortable position instead of lying flat.",
+            "Loosen any tight clothing around their neck, collar, and chest.",
+            "Help them use their prescribed reliever inhaler if they have one with them.",
+            "Stay calm, reassure the person, and encourage slow, steady breaths until medical help arrives.",
+        ],
+        "video_url": "",
+        "source": "Based on Red Cross and St John Ambulance guidance",
+    },
+    {
+        "slug": "severe-bleeding",
+        "title": "Severe bleeding",
+        "warning": "Severe bleeding can be life-threatening—apply firm direct pressure and call 112 immediately.",
+        "steps": [
+            "Call 112 immediately if bleeding is heavy or does not stop quickly.",
+            "Apply firm, direct pressure over the wound using a clean cloth or sterile dressing.",
+            "Do not remove the cloth if blood soaks through; place another clean cloth on top and keep pressing.",
+            "Maintain steady pressure on the wound until emergency services arrive.",
+            "Help the person lie down and keep them warm while waiting for help.",
+        ],
+        "video_url": "",
+        "source": "Based on Red Cross and St John Ambulance guidance",
+    },
+]
+
+FIRST_AID_BY_SLUG = {item["slug"]: item for item in FIRST_AID_TOPICS}

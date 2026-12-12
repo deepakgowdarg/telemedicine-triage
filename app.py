@@ -5,6 +5,7 @@ from routes.patient import patient_bp
 from routes.doctor import doctor_bp
 from routes.facility import facility_bp
 from routes.admin import admin_bp
+from routes.first_aid import first_aid_bp
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = SECRET_KEY
@@ -14,6 +15,7 @@ app.register_blueprint(patient_bp)
 app.register_blueprint(doctor_bp)
 app.register_blueprint(facility_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(first_aid_bp)
 
 
 @app.route("/")
