@@ -2,6 +2,7 @@ import mysql.connector
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from database.db import get_connection
 from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, assess
+from triage.nlp import find_symptoms
 
 patient_bp = Blueprint("patient", __name__)
 
@@ -74,13 +75,28 @@ def dashboard():
     )
 
 
+def _render_symptom_form(selected=(), duration="", change="", notes="", suggestions=(), notes_reviewed=""):
+    return render_template(
+        "symptom_form.html",
+        symptoms=SYMPTOMS,
+        durations=DURATIONS,
+        labels=LABELS,
+        selected=selected,
+        duration=duration,
+        change_since_last=change,
+        additional_notes=notes,
+        suggestions=suggestions,
+        notes_reviewed=notes_reviewed,
+    )
+
+
 @patient_bp.route("/symptoms", methods=["GET", "POST"])
 def symptoms():
     if not is_patient():
         return redirect(url_for("auth.login"))
 
     if request.method == "GET":
-        return render_template("symptom_form.html", symptoms=SYMPTOMS, durations=DURATIONS)
+        return _render_symptom_form()
 
     # Keep only codes that exist in our list
     selected = [s for s in request.form.getlist("symptoms") if s in CODES]
@@ -89,14 +105,39 @@ def symptoms():
     change = request.form.get("change_since_last", "")
     if change not in ("", "better", "worse", "same"):
         change = ""
+    notes_reviewed = request.form.get("notes_reviewed", "")
+
+    detected = find_symptoms(notes)
+    suggestions = [code for code in detected if code not in selected]
+    if suggestions and notes_reviewed != notes:
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            suggestions=suggestions,
+            notes_reviewed=notes,
+        )
 
     if not selected:
         flash("Please select at least one symptom. If someone may be in danger, call 112 now.", "danger")
-        return render_template("symptom_form.html", symptoms=SYMPTOMS, durations=DURATIONS)
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            notes_reviewed=notes_reviewed,
+        )
 
     if duration not in DURATIONS:
         flash("Please choose how long you have had these symptoms.", "danger")
-        return render_template("symptom_form.html", symptoms=SYMPTOMS, durations=DURATIONS)
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            notes_reviewed=notes_reviewed,
+        )
 
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
@@ -140,7 +181,13 @@ def symptoms():
     except mysql.connector.Error:
         conn.rollback()
         flash("Could not save your submission. Please try again.", "danger")
-        return render_template("symptom_form.html", symptoms=SYMPTOMS, durations=DURATIONS)
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            notes_reviewed=notes_reviewed,
+        )
     finally:
         cursor.close()
         conn.close()

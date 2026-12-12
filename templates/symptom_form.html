@@ -10,10 +10,29 @@
 <div class="card p-4">
     <h2 class="mb-3">Describe your symptoms</h2>
     <form method="POST" action="{{ url_for('patient.symptoms') }}">
+        <input type="hidden" name="notes_reviewed" value="{{ notes_reviewed or '' }}">
+
+        {% if suggestions %}
+        <div class="alert alert-info mb-4">
+            <p class="fw-bold mb-2">
+                From your notes, we noticed:
+                {% for code in suggestions %}{{ labels.get(code, code) }}{% if not loop.last %}, {% endif %}{% endfor %}.
+                Tick to confirm.
+            </p>
+            {% for code in suggestions %}
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="symptoms" value="{{ code }}" id="sug_{{ code }}">
+                <label class="form-check-label" for="sug_{{ code }}">{{ labels.get(code, code) }}</label>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
         <p class="fw-bold">Select all that apply:</p>
         {% for code, label in symptoms %}
         <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="symptoms" value="{{ code }}" id="s_{{ code }}">
+            <input class="form-check-input" type="checkbox" name="symptoms" value="{{ code }}" id="s_{{ code }}"
+                   {% if code in (selected or []) %}checked{% endif %}>
             <label class="form-check-label" for="s_{{ code }}">{{ label }}</label>
         </div>
         {% endfor %}
@@ -23,7 +42,7 @@
             <select name="duration" class="form-select" required>
                 <option value="">Choose one</option>
                 {% for d in durations %}
-                <option value="{{ d }}">{{ d }}</option>
+                <option value="{{ d }}" {% if duration == d %}selected{% endif %}>{{ d }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -31,15 +50,15 @@
             <label class="form-label fw-bold">Compared with last time, how are you?</label>
             <select name="change_since_last" class="form-select">
                 <option value="">Not applicable (first time)</option>
-                <option value="better">Better</option>
-                <option value="worse">Worse</option>
-                <option value="same">Same</option>
+                <option value="better" {% if change_since_last == 'better' %}selected{% endif %}>Better</option>
+                <option value="worse" {% if change_since_last == 'worse' %}selected{% endif %}>Worse</option>
+                <option value="same" {% if change_since_last == 'same' %}selected{% endif %}>Same</option>
             </select>
         </div>
 
         <div class="mb-3">
             <label class="form-label">Additional notes (optional)</label>
-            <textarea name="additional_notes" class="form-control" rows="3"></textarea>
+            <textarea name="additional_notes" class="form-control" rows="3">{{ additional_notes or '' }}</textarea>
         </div>
 
         <button type="submit" class="btn btn-primary w-100">Submit</button>
