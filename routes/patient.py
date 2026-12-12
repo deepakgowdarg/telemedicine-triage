@@ -1,10 +1,47 @@
+import os
 import mysql.connector
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response
 from database.db import get_connection
 from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, PRELIMINARY_ADVICE, assess
 from triage.nlp import find_symptoms
 
 patient_bp = Blueprint("patient", __name__)
+
+MAX_IMAGE_BYTES = 1024 * 1024
+
+
+def _validate_image_upload(photo):
+    """Validate JPG/PNG extension, MIME type, size (<= 1 MB), and magic bytes."""
+    if not photo or not photo.filename:
+        return None, None, "Please choose a JPG or PNG image to upload."
+
+    ext = os.path.splitext(photo.filename)[1].lower()
+    mimetype = (photo.mimetype or "").lower()
+    if ext not in {".jpg", ".jpeg", ".png"} or mimetype not in {
+        "image/jpeg",
+        "image/jpg",
+        "image/pjpeg",
+        "image/png",
+    }:
+        return None, None, "Only JPG, JPEG, and PNG images are allowed."
+
+    data = photo.read(MAX_IMAGE_BYTES + 1)
+    if not data:
+        return None, None, "The uploaded file is empty."
+    if len(data) > MAX_IMAGE_BYTES:
+        return None, None, "Photo is too large. Maximum allowed size is 1 MB."
+
+    if data.startswith(b"\xff\xd8") and ext in {".jpg", ".jpeg"} and mimetype in {
+        "image/jpeg",
+        "image/jpg",
+        "image/pjpeg",
+    }:
+        return data, "image/jpeg", None
+
+    if data.startswith(b"\x89PNG") and ext == ".png" and mimetype == "image/png":
+        return data, "image/png", None
+
+    return None, None, "Invalid image file. Only JPG, JPEG, and PNG images are allowed."
 
 
 def is_patient():
@@ -220,6 +257,18 @@ def result(record_id):
             (record_id, session["user_id"]),
         )
         row = cursor.fetchone()
+        images = []
+        if row:
+            cursor.execute(
+                """
+                SELECT image_id, description, created_at
+                FROM patient_images
+                WHERE record_id = %s
+                ORDER BY created_at ASC, image_id ASC
+                """,
+                (record_id,),
+            )
+            images = cursor.fetchall()
     finally:
         cursor.close()
         conn.close()
@@ -234,6 +283,94 @@ def result(record_id):
         r=row,
         labels=LABELS,
         preliminary_advice=preliminary_advice,
+        images=images,
+    )
+
+
+@patient_bp.route("/result/<int:record_id>/image", methods=["POST"])
+def upload_image(record_id):
+    if not is_patient():
+        return redirect(url_for("auth.login"))
+
+    if not request.form.get("consent"):
+        flash("Please tick the consent checkbox before uploading a photo.", "danger")
+        return redirect(url_for("patient.result", record_id=record_id))
+
+    data, mime_type, error = _validate_image_upload(request.files.get("photo"))
+    if error:
+        flash(error, "danger")
+        return redirect(url_for("patient.result", record_id=record_id))
+
+    description = request.form.get("description", "").strip()
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT s.record_id, s.patient_id
+            FROM symptom_records s
+            JOIN patient_details p ON p.patient_id = s.patient_id
+            WHERE s.record_id = %s AND p.user_id = %s
+            """,
+            (record_id, session["user_id"]),
+        )
+        record = cursor.fetchone()
+        if not record:
+            flash("That record was not found or does not belong to you.", "danger")
+            return redirect(url_for("patient.dashboard"))
+
+        cursor.execute(
+            """
+            INSERT INTO patient_images (record_id, patient_id, mime_type, image_data, description)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (record_id, record["patient_id"], mime_type, data, description or None),
+        )
+        conn.commit()
+        flash("Photo uploaded for your doctor to review.", "success")
+    except mysql.connector.Error:
+        conn.rollback()
+        flash("Could not upload the photo. Please try again.", "danger")
+    finally:
+        cursor.close()
+        conn.close()
+
+    return redirect(url_for("patient.result", record_id=record_id))
+
+
+@patient_bp.route("/image/<int:image_id>", methods=["GET"])
+def view_image(image_id):
+    if session.get("role") == "doctor":
+        return redirect(url_for("doctor.view_image", image_id=image_id))
+    if not is_patient():
+        return redirect(url_for("auth.login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT i.mime_type, i.image_data
+            FROM patient_images i
+            JOIN patient_details p ON p.patient_id = i.patient_id
+            WHERE i.image_id = %s AND p.user_id = %s
+            """,
+            (image_id, session["user_id"]),
+        )
+        row = cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+    if not row:
+        flash("Image not found or you do not have access to it.", "danger")
+        return redirect(url_for("patient.dashboard"))
+
+    return Response(
+        row["image_data"],
+        mimetype=row["mime_type"],
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 

@@ -58,4 +58,48 @@
         <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline-primary">Back to dashboard</a>
     </div>
 </div>
+
+<div class="card p-4 mt-4">
+    <h4 class="mb-3">Upload a photo (skin or allergy concerns)</h4>
+
+    <div class="alert alert-info">
+        Photos are for your doctor to review. The system does not analyse images.
+    </div>
+
+    <form method="POST" action="{{ url_for('patient.upload_image', record_id=r.record_id) }}" enctype="multipart/form-data">
+        <div class="mb-3">
+            <label class="form-label">Photo (JPG, JPEG, or PNG only, max 1 MB)</label>
+            <input type="file" name="photo" class="form-control" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Description (optional)</label>
+            <textarea name="description" class="form-control" rows="2"
+                      placeholder="Example: Red rash on forearm since yesterday"></textarea>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="consent" value="1" id="photoConsent" required>
+            <label class="form-check-label" for="photoConsent">
+                I agree my assigned doctor can view this photo.
+            </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Upload photo</button>
+    </form>
+
+    {% if images %}
+    <hr class="my-4">
+    <h5 class="mb-3">Your uploaded photos</h5>
+    <div class="d-flex flex-wrap gap-3">
+        {% for img in images %}
+        <div class="border rounded p-2 bg-white" style="max-width: 180px;">
+            <a href="{{ url_for('patient.view_image', image_id=img.image_id) }}" target="_blank">
+                <img src="{{ url_for('patient.view_image', image_id=img.image_id) }}"
+                     alt="Uploaded photo"
+                     style="width: 140px; height: 105px; object-fit: cover; border-radius: 6px;">
+            </a>
+            <div class="small text-muted mt-1">{{ img.description or 'No description' }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
 {% endblock %}

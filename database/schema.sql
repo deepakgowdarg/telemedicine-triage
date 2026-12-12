@@ -77,3 +77,15 @@ CREATE TABLE IF NOT EXISTS prescription_notes (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (consultation_id) REFERENCES consultations(consultation_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS patient_images (
+    image_id INT AUTO_INCREMENT PRIMARY KEY,
+    record_id INT NOT NULL,
+    patient_id INT NOT NULL,
+    mime_type VARCHAR(20) NOT NULL,
+    image_data MEDIUMBLOB NOT NULL,
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (record_id) REFERENCES symptom_records(record_id) ON DELETE CASCADE,
+    FOREIGN KEY (patient_id) REFERENCES patient_details(patient_id) ON DELETE CASCADE
+);

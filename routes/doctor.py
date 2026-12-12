@@ -1,5 +1,5 @@
 import mysql.connector
-from flask import Blueprint, render_template, session, redirect, url_for, flash, request
+from flask import Blueprint, render_template, session, redirect, url_for, flash, request, Response
 from database.db import get_connection
 from triage.rules import LABELS
 
@@ -32,6 +32,7 @@ def dashboard():
     cursor = conn.cursor(dictionary=True)
     submissions = []
     patients = []
+    images_by_record = {}
     try:
         doctor_id = get_doctor_id(cursor, session["user_id"])
         if doctor_id:
@@ -64,11 +65,29 @@ def dashboard():
                 (doctor_id,),
             )
             patients = cursor.fetchall()
+
+            cursor.execute(
+                """
+                SELECT i.image_id, i.record_id, i.description, i.created_at
+                FROM patient_images i
+                JOIN doctor_patient_assignments a ON a.patient_id = i.patient_id
+                WHERE a.doctor_id = %s
+                ORDER BY i.created_at ASC, i.image_id ASC
+                """,
+                (doctor_id,),
+            )
+            for img in cursor.fetchall():
+                images_by_record.setdefault(img["record_id"], []).append(img)
     finally:
         cursor.close()
         conn.close()
 
-    return render_template("doctor_dashboard.html", submissions=submissions, patients=patients)
+    return render_template(
+        "doctor_dashboard.html",
+        submissions=submissions,
+        patients=patients,
+        images_by_record=images_by_record,
+    )
 
 
 @doctor_bp.route("/doctor/followup", methods=["POST"])
@@ -334,3 +353,41 @@ def add_prescription(record_id):
         conn.close()
 
     return redirect(url_for("doctor.view_consult", record_id=record_id))
+
+
+@doctor_bp.route("/doctor/image/<int:image_id>", methods=["GET"])
+def view_image(image_id):
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        cursor.execute(
+            """
+            SELECT i.mime_type, i.image_data
+            FROM patient_images i
+            JOIN doctor_patient_assignments a ON a.patient_id = i.patient_id
+            WHERE i.image_id = %s AND a.doctor_id = %s
+            """,
+            (image_id, doctor_id),
+        )
+        row = cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+    if not row:
+        flash("Image not found or that patient is not assigned to you.", "danger")
+        return redirect(url_for("doctor.dashboard"))
+
+    return Response(
+        row["image_data"],
+        mimetype=row["mime_type"],
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
