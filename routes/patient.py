@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 import mysql.connector
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response
 from database.db import get_connection
@@ -113,6 +114,128 @@ def dashboard():
         records=records,
         follow_up_date=follow_up_date,
     )
+
+
+def _approved_doctors_for_patient(cursor, user_id):
+    cursor.execute(
+        """
+        SELECT d.doctor_id, u.full_name, d.specialization
+        FROM patient_details p
+        JOIN doctors d ON d.facility_id = p.facility_id
+        JOIN users u ON u.user_id = d.user_id
+        WHERE p.user_id = %s AND d.status = %s
+        ORDER BY u.full_name
+        """,
+        (user_id, "approved"),
+    )
+    return cursor.fetchall()
+
+
+def _render_appointment_booking(doctors, doctor_id="", appointment_date=""):
+    return render_template(
+        "appointment_booking.html",
+        doctors=doctors,
+        doctor_id=doctor_id,
+        appointment_date=appointment_date,
+        minimum_datetime=datetime.now().strftime("%Y-%m-%dT%H:%M"),
+    )
+
+
+@patient_bp.route("/appointments/book", methods=["GET", "POST"])
+def book_appointment():
+    if not is_patient():
+        return redirect(url_for("auth.login"))
+
+    doctor_id = request.form.get("doctor_id", "")
+    appointment_date = request.form.get("appointment_date", "")
+    doctors = []
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        patient_id = get_patient_id(cursor, session["user_id"])
+        if patient_id is None:
+            flash("Your patient profile was not found. Please register again.", "danger")
+            return redirect(url_for("auth.register"))
+
+        doctors = _approved_doctors_for_patient(cursor, session["user_id"])
+        if request.method == "GET":
+            return _render_appointment_booking(doctors)
+
+        if not doctor_id.isdigit():
+            flash("Please choose an approved doctor at your clinic.", "danger")
+            return _render_appointment_booking(doctors, doctor_id, appointment_date)
+
+        selected_doctor = next(
+            (doctor for doctor in doctors if doctor["doctor_id"] == int(doctor_id)),
+            None,
+        )
+        if selected_doctor is None:
+            flash("Please choose an approved doctor at your clinic.", "danger")
+            return _render_appointment_booking(doctors, doctor_id, appointment_date)
+
+        try:
+            scheduled_at = datetime.strptime(appointment_date, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            flash("Please choose a valid appointment date and time.", "danger")
+            return _render_appointment_booking(doctors, doctor_id, appointment_date)
+
+        if scheduled_at < datetime.now().replace(second=0, microsecond=0):
+            flash("Appointment date and time cannot be in the past.", "danger")
+            return _render_appointment_booking(doctors, doctor_id, appointment_date)
+
+        cursor.execute(
+            """
+            INSERT INTO appointments (patient_id, doctor_id, appointment_date, status)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (patient_id, selected_doctor["doctor_id"], scheduled_at, "scheduled"),
+        )
+        conn.commit()
+        flash("Appointment booked.", "success")
+        return redirect(url_for("patient.appointments"))
+    except mysql.connector.Error:
+        conn.rollback()
+        flash("Could not book the appointment. Please try again.", "danger")
+        return _render_appointment_booking(doctors, doctor_id, appointment_date)
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@patient_bp.route("/appointments")
+def appointments():
+    if not is_patient():
+        return redirect(url_for("auth.login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        patient_id = get_patient_id(cursor, session["user_id"])
+        if patient_id is None:
+            flash("Your patient profile was not found. Please register again.", "danger")
+            return redirect(url_for("auth.register"))
+
+        cursor.execute(
+            """
+            SELECT a.appointment_id, a.appointment_date, a.status,
+                   u.full_name AS doctor_name, d.specialization
+            FROM appointments a
+            JOIN doctors d ON d.doctor_id = a.doctor_id
+            JOIN users u ON u.user_id = d.user_id
+            WHERE a.patient_id = %s
+            ORDER BY a.appointment_date DESC
+            """,
+            (patient_id,),
+        )
+        appointments = cursor.fetchall()
+    except mysql.connector.Error:
+        flash("Could not load your appointments. Please try again.", "danger")
+        appointments = []
+    finally:
+        cursor.close()
+        conn.close()
+
+    return render_template("appointments.html", appointments=appointments)
 
 
 def _parse_followup_answers(raw_answers):

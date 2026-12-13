@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment{% endblock %}
+
+{% block content %}
+<div class="card p-4 mx-auto" style="max-width: 640px;">
+    <h2 class="mb-3">Book an appointment</h2>
+    {% if doctors %}
+    <form method="POST" action="{{ url_for('patient.book_appointment') }}">
+        <div class="mb-3">
+            <label class="form-label" for="doctor_id">Doctor</label>
+            <select id="doctor_id" name="doctor_id" class="form-select" required>
+                <option value="">Choose an approved doctor</option>
+                {% for doctor in doctors %}
+                <option value="{{ doctor.doctor_id }}"
+                        {% if doctor_id|string == doctor.doctor_id|string %}selected{% endif %}>
+                    {{ doctor.full_name }}{% if doctor.specialization %} — {{ doctor.specialization }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="appointment_date">Date and time</label>
+            <input id="appointment_date" type="datetime-local" name="appointment_date"
+                   class="form-control" min="{{ minimum_datetime }}" value="{{ appointment_date }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Book appointment</button>
+    </form>
+    {% else %}
+    <p class="mb-0">No approved doctors are currently available at your clinic.</p>
+    {% endif %}
+    <a href="{{ url_for('patient.appointments') }}" class="btn btn-link mt-3 px-0">View my appointments</a>
+</div>
+{% endblock %}

@@ -90,6 +90,78 @@ def dashboard():
     )
 
 
+@doctor_bp.route("/doctor/appointments")
+def appointments():
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    appointments = []
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        cursor.execute(
+            """
+            SELECT a.appointment_id, a.appointment_date, a.status,
+                   p.patient_id, u.full_name AS patient_name
+            FROM appointments a
+            JOIN patient_details p ON p.patient_id = a.patient_id
+            JOIN users u ON u.user_id = p.user_id
+            WHERE a.doctor_id = %s
+            ORDER BY a.appointment_date
+            """,
+            (doctor_id,),
+        )
+        appointments = cursor.fetchall()
+    except mysql.connector.Error:
+        flash("Could not load appointments. Please try again.", "danger")
+    finally:
+        cursor.close()
+        conn.close()
+
+    return render_template("doctor_appointments.html", appointments=appointments)
+
+
+@doctor_bp.route("/doctor/appointments/<int:appointment_id>/complete", methods=["POST"])
+def complete_appointment(appointment_id):
+    if not is_doctor():
+        return redirect(url_for("auth.doctor_login"))
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        doctor_id = get_doctor_id(cursor, session["user_id"])
+        if not doctor_id:
+            flash("Doctor profile not found. Please log in again.", "danger")
+            return redirect(url_for("auth.doctor_login"))
+
+        cursor.execute(
+            """
+            UPDATE appointments
+            SET status = %s
+            WHERE appointment_id = %s AND doctor_id = %s AND status = %s
+            """,
+            ("completed", appointment_id, doctor_id, "scheduled"),
+        )
+        conn.commit()
+        if cursor.rowcount:
+            flash("Appointment marked as completed.", "success")
+        else:
+            flash("Appointment not found, not assigned to you, or already completed.", "danger")
+    except mysql.connector.Error:
+        conn.rollback()
+        flash("Could not update the appointment. Please try again.", "danger")
+    finally:
+        cursor.close()
+        conn.close()
+
+    return redirect(url_for("doctor.appointments"))
+
+
 @doctor_bp.route("/doctor/followup", methods=["POST"])
 def set_followup():
     if not is_doctor():
