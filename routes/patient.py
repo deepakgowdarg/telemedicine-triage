@@ -3,11 +3,13 @@ import mysql.connector
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response
 from database.db import get_connection
 from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, PRELIMINARY_ADVICE, assess
+from triage.followup import MAX_QUESTIONS, QUESTION_BY_ID, next_question
 from triage.nlp import find_symptoms
 
 patient_bp = Blueprint("patient", __name__)
 
 MAX_IMAGE_BYTES = 1024 * 1024
+MAX_FOLLOWUP_ANSWER_LENGTH = 200
 
 
 def _validate_image_upload(photo):
@@ -112,7 +114,46 @@ def dashboard():
     )
 
 
-def _render_symptom_form(selected=(), duration="", change="", notes="", suggestions=(), notes_reviewed=""):
+def _parse_followup_answers(raw_answers):
+    answers = {}
+    for line in raw_answers.splitlines():
+        if not line.startswith("Follow-up: "):
+            continue
+        question_id, separator, answer = line[len("Follow-up: ") :].partition(" = ")
+        question = QUESTION_BY_ID.get(question_id)
+        answer = answer.strip()
+        if not separator or not question or not answer or question_id in answers:
+            continue
+        if question["answer_type"] == "yes_no" and answer not in {"Yes", "No", "Skipped"}:
+            continue
+        if question["answer_type"] == "short_text" and len(answer) > MAX_FOLLOWUP_ANSWER_LENGTH:
+            continue
+        if len(answers) >= MAX_QUESTIONS:
+            break
+        answers[question_id] = answer
+    return answers
+
+
+def _format_followup_answers(answers):
+    return "\n".join(
+        f"Follow-up: {question_id} = {answer}"
+        for question_id, answer in answers.items()
+    )
+
+
+def _render_symptom_form(
+    selected=(),
+    duration="",
+    change="",
+    notes="",
+    suggestions=(),
+    notes_reviewed="",
+    followup_answers="",
+    current_question=None,
+    followup_complete=False,
+    followup_answer="",
+    red_flag_alert=False,
+):
     return render_template(
         "symptom_form.html",
         symptoms=SYMPTOMS,
@@ -124,6 +165,11 @@ def _render_symptom_form(selected=(), duration="", change="", notes="", suggesti
         additional_notes=notes,
         suggestions=suggestions,
         notes_reviewed=notes_reviewed,
+        followup_answers=followup_answers,
+        current_question=current_question,
+        followup_complete=followup_complete,
+        followup_answer=followup_answer,
+        red_flag_alert=red_flag_alert,
     )
 
 
@@ -139,10 +185,57 @@ def symptoms():
     selected = [s for s in request.form.getlist("symptoms") if s in CODES]
     duration = request.form.get("duration", "")
     notes = request.form.get("additional_notes", "").strip()
+    answers = _parse_followup_answers(request.form.get("followup_answers", ""))
     change = request.form.get("change_since_last", "")
     if change not in ("", "better", "worse", "same"):
         change = ""
     notes_reviewed = request.form.get("notes_reviewed", "")
+    current_question_id = request.form.get("current_question_id", "")
+    current_question = QUESTION_BY_ID.get(current_question_id)
+    followup_answer = request.form.get("followup_answer", "").strip()
+    skip_followup = request.form.get("skip_followup") == "1"
+    answered_current_question = False
+    red_flag_alert = False
+
+    if current_question and set(current_question["symptom_codes"]).intersection(selected):
+        if current_question_id not in answers and len(answers) < MAX_QUESTIONS:
+            if skip_followup:
+                answers[current_question_id] = "Skipped"
+                answered_current_question = True
+            elif current_question["answer_type"] == "yes_no" and followup_answer in {"Yes", "No"}:
+                answers[current_question_id] = followup_answer
+                answered_current_question = True
+                red_flag_alert = current_question["red_flag"] and followup_answer == "Yes"
+            elif (
+                current_question["answer_type"] == "short_text"
+                and len(followup_answer) > MAX_FOLLOWUP_ANSWER_LENGTH
+            ):
+                flash("Please keep your answer to 200 characters or fewer.", "danger")
+                return _render_symptom_form(
+                    selected=selected,
+                    duration=duration,
+                    change=change,
+                    notes=notes,
+                    notes_reviewed=notes_reviewed,
+                    followup_answers=_format_followup_answers(answers),
+                    current_question=current_question,
+                    followup_answer=followup_answer,
+                )
+            elif current_question["answer_type"] == "short_text" and followup_answer:
+                answers[current_question_id] = " ".join(followup_answer.splitlines())
+                answered_current_question = True
+            else:
+                flash("Please answer or skip this follow-up question.", "danger")
+                return _render_symptom_form(
+                    selected=selected,
+                    duration=duration,
+                    change=change,
+                    notes=notes,
+                    notes_reviewed=notes_reviewed,
+                    followup_answers=_format_followup_answers(answers),
+                    current_question=current_question,
+                    followup_answer=followup_answer,
+                )
 
     detected = find_symptoms(notes)
     suggestions = [code for code in detected if code not in selected]
@@ -154,6 +247,8 @@ def symptoms():
             notes=notes,
             suggestions=suggestions,
             notes_reviewed=notes,
+            followup_answers=_format_followup_answers(answers),
+            red_flag_alert=red_flag_alert,
         )
 
     if not selected:
@@ -164,6 +259,8 @@ def symptoms():
             change=change,
             notes=notes,
             notes_reviewed=notes_reviewed,
+            followup_answers=_format_followup_answers(answers),
+            red_flag_alert=red_flag_alert,
         )
 
     if duration not in DURATIONS:
@@ -174,6 +271,35 @@ def symptoms():
             change=change,
             notes=notes,
             notes_reviewed=notes_reviewed,
+            followup_answers=_format_followup_answers(answers),
+            red_flag_alert=red_flag_alert,
+        )
+
+    followup_answers_text = _format_followup_answers(answers)
+    question = next_question(selected, answers)
+    if question:
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            notes_reviewed=notes_reviewed,
+            followup_answers=followup_answers_text,
+            current_question=question,
+            red_flag_alert=red_flag_alert,
+        )
+
+    followup_complete = request.form.get("followup_complete") == "1"
+    if answered_current_question or (answers and not followup_complete):
+        return _render_symptom_form(
+            selected=selected,
+            duration=duration,
+            change=change,
+            notes=notes,
+            notes_reviewed=notes_reviewed,
+            followup_answers=followup_answers_text,
+            followup_complete=True,
+            red_flag_alert=red_flag_alert,
         )
 
     conn = get_connection()
@@ -198,12 +324,15 @@ def symptoms():
 
         result = assess(selected, duration, conditions=conditions)
 
+        additional_notes = "\n".join(
+            value for value in (notes, followup_answers_text) if value
+        )
         cursor.execute(
             """
             INSERT INTO symptom_records (patient_id, symptoms, duration, additional_notes, change_since_last)
             VALUES (%s, %s, %s, %s, %s)
             """,
-            (patient_id, ",".join(selected), duration, notes or None, change or None),
+            (patient_id, ",".join(selected), duration, additional_notes or None, change or None),
         )
         record_id = cursor.lastrowid
 
@@ -224,6 +353,9 @@ def symptoms():
             change=change,
             notes=notes,
             notes_reviewed=notes_reviewed,
+            followup_answers=followup_answers_text,
+            followup_complete=True,
+            red_flag_alert=red_flag_alert,
         )
     finally:
         cursor.close()
