@@ -15,8 +15,10 @@
     <h2>Preliminary urgency:
         <span class="badge bg-{{ colour }}">{{ r.urgency_level|upper }}</span>
     </h2>
+    <p class="mt-3"><strong>Suggested specialist:</strong> {{ suggested_specialist }}</p>
+    <p><strong>Risk level (for information only, your doctor decides):</strong> {{ risk_level }}/5</p>
 
-    <p class="mt-3"><strong>Recommendation:</strong> {{ r.recommendation }}</p>
+    <p><strong>Recommendation:</strong> {{ r.recommendation }}</p>
     <p><strong>Rules applied:</strong> {{ r.matched_rules }}</p>
 
     <p class="mb-1"><strong>Symptoms you reported:</strong></p>

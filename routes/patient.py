@@ -5,6 +5,7 @@ from database.db import get_connection
 from triage.rules import SYMPTOMS, LABELS, CODES, DURATIONS, PRELIMINARY_ADVICE, assess
 from triage.followup import MAX_QUESTIONS, QUESTION_BY_ID, next_question
 from triage.nlp import find_symptoms
+from triage.specialists import suggested_specialist
 
 patient_bp = Blueprint("patient", __name__)
 
@@ -378,7 +379,12 @@ def result(record_id):
             SELECT s.record_id, s.symptoms, s.duration, s.additional_notes, s.created_at,
                    t.urgency_level, t.matched_rules, t.recommendation,
                    da.advice_text, da.updated_at AS advice_updated,
-                   c.consultation_id
+                   c.consultation_id,
+                   EXISTS (
+                       SELECT 1
+                       FROM patient_conditions pc
+                       WHERE pc.patient_id = p.patient_id
+                   ) AS has_special_condition
             FROM symptom_records s
             JOIN triage_results t ON t.record_id = s.record_id
             JOIN patient_details p ON p.patient_id = s.patient_id
@@ -410,11 +416,17 @@ def result(record_id):
         return redirect(url_for("patient.dashboard"))
 
     preliminary_advice = PRELIMINARY_ADVICE.get(row["urgency_level"], "")
+    risk_level = {"emergency": 5, "urgent": 3, "routine": 1}[row["urgency_level"]]
+    if row["has_special_condition"]:
+        risk_level = min(5, risk_level + 1)
+
     return render_template(
         "triage_result.html",
         r=row,
         labels=LABELS,
         preliminary_advice=preliminary_advice,
+        suggested_specialist=suggested_specialist(row["symptoms"].split(",")),
+        risk_level=risk_level,
         images=images,
     )
 
