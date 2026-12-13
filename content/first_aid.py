@@ -1,6 +1,6 @@
 FIRST_AID_TOPICS = [
     {
-        "slug": "cpr-cardiac-arrest",
+        "slug": "cpr",
         "title": "CPR for cardiac arrest",
         "warning": "If the person is unresponsive and not breathing normally, call 112 and start CPR immediately.",
         "steps": [
@@ -11,7 +11,8 @@ FIRST_AID_TOPICS = [
             "Use an AED as soon as one is available and follow its voice instructions.",
             "Keep giving CPR without stopping until emergency medical help takes over or the person shows clear signs of life.",
         ],
-        "video_url": "https://www.youtube.com/embed/aJ7foPmBfT4",
+        "video_url": "",
+        "watch_url": "https://youtu.be/aJ7foPmBfT4",
         "source": "Based on Resuscitation Council UK and Red Cross guidance",
     },
     {
@@ -26,7 +27,8 @@ FIRST_AID_TOPICS = [
             "Alternate 5 back blows and 5 abdominal thrusts until the object comes out or help arrives.",
             "If the person collapses and becomes unresponsive, start CPR immediately and ensure 112 has been called.",
         ],
-        "video_url": "https://www.youtube.com/embed/HGBBu4zr8sM",
+        "video_url": "",
+        "watch_url": "https://youtu.be/HGBBu4zr8sM",
         "source": "Based on St John Ambulance and Red Cross guidance",
     },
     {
@@ -42,6 +44,7 @@ FIRST_AID_TOPICS = [
             "Stay with the person and keep checking their breathing until emergency help arrives.",
         ],
         "video_url": "",
+        "watch_url": "https://youtu.be/TRQePNmR66w",
         "source": "Based on St John Ambulance and Red Cross guidance",
     },
     {
@@ -55,7 +58,8 @@ FIRST_AID_TOPICS = [
             "Help them use their prescribed reliever inhaler if they have one with them.",
             "Stay calm, reassure the person, and encourage slow, steady breaths until medical help arrives.",
         ],
-        "video_url": "https://www.youtube.com/embed/ccr4lKZjHks",
+        "video_url": "",
+        "watch_url": "https://youtu.be/ccr4lKZjHks",
         "source": "Based on Red Cross and St John Ambulance guidance",
     },
     {
@@ -69,7 +73,8 @@ FIRST_AID_TOPICS = [
             "Maintain steady pressure on the wound until emergency services arrive.",
             "Help the person lie down and keep them warm while waiting for help.",
         ],
-        "video_url": "https://www.youtube.com/embed/p9KHec6xfuw",
+        "video_url": "",
+        "watch_url": "https://youtu.be/p9KHec6xfuw",
         "source": "Based on Red Cross and St John Ambulance guidance",
     },
 ]

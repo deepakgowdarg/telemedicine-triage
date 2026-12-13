@@ -35,10 +35,10 @@
     </div>
 
     <h2>Video guide</h2>
-    {% if topic.video_url %}
-    <div class="ratio ratio-16x9 mb-3">
-        <iframe src="{{ topic.video_url }}" title="{{ topic.title }} video" allowfullscreen></iframe>
-    </div>
+    {% if topic.watch_url %}
+    <a href="{{ topic.watch_url }}" class="btn btn-primary btn-lg" target="_blank" rel="noopener">
+        Watch the video on YouTube
+    </a>
     {% else %}
     <p class="note">Video coming soon. Follow the written steps.</p>
     {% endif %}
